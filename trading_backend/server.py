@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import mimetypes
 import os
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,6 +30,19 @@ class TradingAPI(BaseHTTPRequestHandler):
             return True
         return self.headers.get("Authorization") == f"Bearer {self.api_token}"
 
+    def _static(self, relative: str) -> None:
+        root = Path(__file__).with_name("static").resolve()
+        target = (root / relative).resolve()
+        if root not in target.parents or not target.is_file():
+            self._json({"error": "not found"}, HTTPStatus.NOT_FOUND)
+            return
+        body = target.read_bytes()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", mimetypes.guess_type(target.name)[0] or "application/octet-stream")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(body)
     def do_GET(self) -> None:
         if not self._authorized():
             self._json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
@@ -36,7 +50,11 @@ class TradingAPI(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         query = parse_qs(parsed.query)
         try:
-            if parsed.path == "/health":
+            if parsed.path == "/":
+                self._static("index.html")
+            elif parsed.path.startswith("/static/"):
+                self._static(parsed.path.removeprefix("/static/"))
+            elif parsed.path == "/health":
                 self._json({"ok": True, "service": "panda-paper-trader", "mode": "paper"})
             elif parsed.path == "/symbols":
                 self._json({"symbols": ["XAUUSD", "EURUSD", "GBPUSD", "US30"]})

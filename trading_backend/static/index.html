@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PandaAI Trading</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div><p class="eyebrow">ADVENTURE X · PANDA AI</p><h1>PandaAI <span>Trading</span></h1></div>
+      <div class="status"><i></i> 系统在线 <b>PAPER MODE</b></div>
+    </header>
+    <nav id="symbols"></nav>
+    <section class="hero card">
+      <div><p class="label">当前价格 · 15 MIN</p><div class="price-row"><strong id="price">—</strong><em id="direction">同步中</em></div><p id="summary">正在连接策略引擎…</p></div>
+      <div class="actions"><button id="tick">推进模拟交易</button><span id="updated">—</span></div>
+    </section>
+    <section class="grid">
+      <article class="chart-card card">
+        <div class="head"><div><p class="label">MARKET</p><h2>K 线与关键价位</h2></div><span id="confidence">置信度 —</span></div>
+        <canvas id="chart" width="960" height="420"></canvas>
+        <div class="ladder"><div><small>ENTRY</small><strong id="entry">—</strong></div><div><small>STOP LOSS</small><strong id="stop">—</strong></div><div><small>TAKE PROFIT</small><strong id="target">—</strong></div><div><small>RISK / REWARD</small><strong id="rr">—</strong></div></div>
+      </article>
+      <aside>
+        <article class="card panel"><div class="head"><div><p class="label">INDICATORS</p><h2>策略雷达</h2></div></div><div class="metrics"><div><span>RSI 14</span><strong id="rsi">—</strong></div><div><span>MACD HIST</span><strong id="macd">—</strong></div><div><span>ADX 14</span><strong id="adx">—</strong></div><div><span>ATR 14</span><strong id="atr">—</strong></div></div></article>
+        <article class="card panel portfolio"><div class="head"><div><p class="label">ACCOUNT</p><h2>模拟账户</h2></div><span>仅模拟</span></div><div class="equity"><small>账户权益</small><strong id="equity">—</strong></div><div class="account"><span>可用现金 <b id="cash">—</b></span><span>订单数 <b id="order-count">—</b></span></div></article>
+      </aside>
+    </section>
+    <section class="bottom"><article class="card panel"><div class="head"><h2>当前持仓</h2></div><div id="positions" class="table empty">暂无持仓</div></article><article class="card panel"><div class="head"><h2>最近成交</h2></div><div id="orders" class="table empty">暂无成交</div></article></section>
+    <footer>模拟行情 · 不构成投资建议 · 不连接真实券商</footer>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
