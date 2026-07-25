@@ -65,7 +65,7 @@ class SyntheticMarket:
         return candle
 
     def candles(self, symbol: str, n: int = 48) -> list[Candle]:
-        return self._candles[normalize_symbol(symbol)][-max(1, min(n, 128)) :]
+        return self._candles[normalize_symbol(symbol)][-max(1, min(n, 256)) :]
 
 
 def normalize_symbol(symbol: str) -> str:
@@ -234,13 +234,20 @@ class PaperBroker:
 
 
 class TradingEngine:
-    def __init__(self, data_dir: Path | None = None, seed: int = 7):
+    def __init__(self, data_dir: Path | None = None, seed: int = 7, market_mode: str = "synthetic"):
         self.lock = threading.RLock()
-        self.market = SyntheticMarket(seed)
+        synthetic = SyntheticMarket(seed)
+        if market_mode == "real":
+            from .real_market import RealMarket
+            self.market = RealMarket(synthetic)
+        else:
+            self.market = synthetic
+        self.market_mode = market_mode
         self.broker = PaperBroker((data_dir or Path("data")) / "paper_ledger.jsonl")
         self.signals: dict[str, dict] = {}
         self.agent_decisions: dict[str, dict] = {}
         self.agent_history: list[dict] = []
+        self.backtest_cache: dict[str, tuple[str, dict]] = {}
         self._running = False
         self._thread: threading.Thread | None = None
         self.tick_all(execute=True)
@@ -250,6 +257,7 @@ class TradingEngine:
             symbol = normalize_symbol(symbol)
             self.market.advance(symbol)
             signal = analyze(symbol, self.market.candles(symbol, 64))
+            signal["market_data"] = self.market_status(symbol)
             self.signals[symbol] = signal
             prices = {key: rows[-1].c for key, rows in self.market._candles.items() if rows}
             self.broker.mark(prices)
@@ -304,6 +312,31 @@ class TradingEngine:
         with self.lock:
             return [asdict(row) for row in self.market.candles(symbol, n)]
 
+    def backtest(self, symbol: str) -> dict:
+        from .backtest import run_backtest
+        with self.lock:
+            symbol = normalize_symbol(symbol)
+            candles = self.market.candles(symbol, 480)
+            cache_key = candles[-1].t if candles else ""
+            cached = self.backtest_cache.get(symbol)
+            if cached and cached[0] == cache_key:
+                return cached[1]
+            result = run_backtest(symbol, candles)
+            result["market_data"] = self.market_status(symbol)
+            self.backtest_cache[symbol] = (cache_key, result)
+            return result
+    def market_status(self, symbol: str) -> dict:
+        symbol = normalize_symbol(symbol)
+        if hasattr(self.market, "status"):
+            return self.market.status(symbol)
+        rows = self.market.candles(symbol, 1)
+        return {
+            "symbol": symbol,
+            "mode": "synthetic",
+            "source": "deterministic simulator",
+            "fresh": False,
+            "last_market_timestamp": rows[-1].t if rows else None,
+        }
     def prices(self) -> dict[str, float]:
         with self.lock:
             return {symbol: rows[-1].c for symbol, rows in self.market._candles.items() if rows}

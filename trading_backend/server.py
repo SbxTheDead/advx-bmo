@@ -61,6 +61,9 @@ class TradingAPI(BaseHTTPRequestHandler):
                 self._static(parsed.path.removeprefix("/static/"))
             elif parsed.path == "/health":
                 self._json({"ok": True, "service": "panda-paper-trader", "mode": "paper"})
+            elif parsed.path == "/market/status":
+                symbol = query.get("symbol", ["XAUUSD"])[0]
+                self._json(self.engine.market_status(symbol))
             elif parsed.path == "/symbols":
                 self._json({"symbols": ["XAUUSD", "EURUSD", "GBPUSD", "US30"]})
             elif parsed.path in {"/signal", "/analysis"}:
@@ -70,6 +73,9 @@ class TradingAPI(BaseHTTPRequestHandler):
                 symbol = query.get("symbol", ["XAUUSD"])[0]
                 n = int(query.get("n", ["48"])[0])
                 self._json({"symbol": symbol.upper(), "tf": query.get("tf", ["15min"])[0], "c": self.engine.candles(symbol, n)})
+            elif parsed.path == "/backtest":
+                symbol = query.get("symbol", ["XAUUSD"])[0]
+                self._json(self.engine.backtest(symbol))
             elif parsed.path == "/agent/decision":
                 symbol = query.get("symbol", ["XAUUSD"])[0]
                 self._json(self.engine.agent_decision(symbol))
@@ -112,8 +118,8 @@ class TradingAPI(BaseHTTPRequestHandler):
         print(f"[panda-api] {self.address_string()} {message % args}")
 
 
-def serve(host: str, port: int, data_dir: Path, interval: float) -> None:
-    engine = TradingEngine(data_dir)
+def serve(host: str, port: int, data_dir: Path, interval: float, market_mode: str) -> None:
+    engine = TradingEngine(data_dir, market_mode=market_mode)
     engine.start(interval)
     TradingAPI.engine = engine
     server = ThreadingHTTPServer((host, port), TradingAPI)
@@ -133,8 +139,9 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=int(os.getenv("PANDA_PORT", "8100")))
     parser.add_argument("--data-dir", type=Path, default=Path(os.getenv("PANDA_DATA_DIR", "data")))
     parser.add_argument("--interval", type=float, default=float(os.getenv("PANDA_TICK_SECONDS", "2")))
+    parser.add_argument("--market-mode", choices=("real", "synthetic"), default=os.getenv("PANDA_MARKET_MODE", "real"))
     args = parser.parse_args()
-    serve(args.host, args.port, args.data_dir, args.interval)
+    serve(args.host, args.port, args.data_dir, args.interval, args.market_mode)
 
 
 if __name__ == "__main__":
