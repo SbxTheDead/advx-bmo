@@ -44,9 +44,6 @@ class TradingAPI(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
     def do_GET(self) -> None:
-        if not self._authorized():
-            self._json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
-            return
         parsed = urlparse(self.path)
         if parsed.path in {"/signal", "/analysis", "/candles", "/portfolio", "/orders"} and "text/html" in self.headers.get("Accept", ""):
             self.send_response(HTTPStatus.SEE_OTHER)

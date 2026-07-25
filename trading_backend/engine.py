@@ -253,11 +253,13 @@ class TradingEngine:
         self.tick_all(execute=True)
 
     def tick(self, symbol: str, execute: bool = True) -> dict:
+        symbol = normalize_symbol(symbol)
+        self.market.advance(symbol)
+        market_candles = self.market.candles(symbol, 64)
+        market_status = self.market_status(symbol)
         with self.lock:
-            symbol = normalize_symbol(symbol)
-            self.market.advance(symbol)
-            signal = analyze(symbol, self.market.candles(symbol, 64))
-            signal["market_data"] = self.market_status(symbol)
+            signal = analyze(symbol, market_candles)
+            signal["market_data"] = market_status
             self.signals[symbol] = signal
             prices = {key: rows[-1].c for key, rows in self.market._candles.items() if rows}
             self.broker.mark(prices)
@@ -294,37 +296,45 @@ class TradingEngine:
             self._thread.join(timeout=3)
 
     def signal(self, symbol: str) -> dict:
+        symbol = normalize_symbol(symbol)
         with self.lock:
-            symbol = normalize_symbol(symbol)
-            return dict(self.signals.get(symbol) or self.tick(symbol))
+            signal = self.signals.get(symbol)
+        if signal is None:
+            self.tick(symbol)
+        with self.lock:
+            return dict(self.signals[symbol])
 
     def agent_decision(self, symbol: str) -> dict:
+        symbol = normalize_symbol(symbol)
         with self.lock:
-            symbol = normalize_symbol(symbol)
-            if symbol not in self.agent_decisions:
-                self.tick(symbol, execute=False)
+            decision = self.agent_decisions.get(symbol)
+        if decision is None:
+            self.tick(symbol, execute=False)
+        with self.lock:
             return dict(self.agent_decisions[symbol])
 
     def recent_agent_decisions(self, limit: int = 20) -> list[dict]:
         with self.lock:
             return list(self.agent_history[-max(1, min(limit, 100)):])
     def candles(self, symbol: str, n: int) -> list[dict]:
-        with self.lock:
-            return [asdict(row) for row in self.market.candles(symbol, n)]
+        symbol = normalize_symbol(symbol)
+        return [asdict(row) for row in self.market.candles(symbol, n)]
 
     def backtest(self, symbol: str) -> dict:
         from .backtest import run_backtest
+        symbol = normalize_symbol(symbol)
+        candles = self.market.candles(symbol, 480)
+        market_status = self.market_status(symbol)
+        cache_key = candles[-1].t if candles else ""
         with self.lock:
-            symbol = normalize_symbol(symbol)
-            candles = self.market.candles(symbol, 480)
-            cache_key = candles[-1].t if candles else ""
             cached = self.backtest_cache.get(symbol)
             if cached and cached[0] == cache_key:
                 return cached[1]
-            result = run_backtest(symbol, candles)
-            result["market_data"] = self.market_status(symbol)
+        result = run_backtest(symbol, candles)
+        result["market_data"] = market_status
+        with self.lock:
             self.backtest_cache[symbol] = (cache_key, result)
-            return result
+        return result
     def market_status(self, symbol: str) -> dict:
         symbol = normalize_symbol(symbol)
         if hasattr(self.market, "status"):

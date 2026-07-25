@@ -16,8 +16,12 @@ YAHOO_SYMBOLS = {
     "GBPUSD": "GBPUSD=X",
     "US30": "^DJI",
 }
-
-
+PROXY_INFO = {
+    "XAUUSD": {"instrument": "Gold Futures", "is_proxy": True, "note": "GC=F is a gold futures proxy, not spot XAU/USD"},
+    "EURUSD": {"instrument": "EUR/USD", "is_proxy": False, "note": "Yahoo Finance currency pair"},
+    "GBPUSD": {"instrument": "GBP/USD", "is_proxy": False, "note": "Yahoo Finance currency pair"},
+    "US30": {"instrument": "Dow Jones Industrial Average", "is_proxy": True, "note": "^DJI is a cash-index proxy, not a US30 CFD"},
+}
 class RealMarket:
     """Yahoo Finance chart provider with explicit synthetic fallback."""
 
@@ -28,27 +32,33 @@ class RealMarket:
         self._updated: dict[str, float] = {}
         self._status: dict[str, dict] = {}
         self._lock = threading.RLock()
+        self._symbol_locks = {symbol: threading.Lock() for symbol in YAHOO_SYMBOLS}
 
     def advance(self, symbol: str, initial: float | None = None) -> Candle:
         del initial
         symbol = normalize_symbol(symbol)
         with self._lock:
             stale = time.time() - self._updated.get(symbol, 0) >= self.refresh_seconds
-            if stale:
-                self._refresh(symbol)
+        if stale:
+            with self._symbol_locks[symbol]:
+                with self._lock:
+                    stale = time.time() - self._updated.get(symbol, 0) >= self.refresh_seconds
+                if stale:
+                    self._refresh(symbol)
+        with self._lock:
             rows = self._candles.get(symbol)
-            if rows:
-                return rows[-1]
-            return self.fallback.advance(symbol)
+        if rows:
+            return rows[-1]
+        return self.fallback.advance(symbol)
 
     def candles(self, symbol: str, n: int = 48) -> list[Candle]:
         symbol = normalize_symbol(symbol)
+        self.advance(symbol)
         with self._lock:
-            self.advance(symbol)
             rows = self._candles.get(symbol)
-            if rows:
-                return rows[-max(1, min(n, 480)) :]
-            return self.fallback.candles(symbol, n)
+        if rows:
+            return rows[-max(1, min(n, 480)) :]
+        return self.fallback.candles(symbol, n)
 
     def status(self, symbol: str) -> dict:
         symbol = normalize_symbol(symbol)
@@ -98,6 +108,7 @@ class RealMarket:
             self._status[symbol] = {
                 "symbol": symbol,
                 "provider_symbol": provider_symbol,
+                **PROXY_INFO[symbol],
                 "mode": "real",
                 "source": "Yahoo Finance chart",
                 "exchange": meta.get("exchangeName"),
@@ -116,6 +127,7 @@ class RealMarket:
             self._status[symbol] = {
                 "symbol": symbol,
                 "provider_symbol": provider_symbol,
+                **PROXY_INFO[symbol],
                 "mode": "synthetic_fallback",
                 "source": "deterministic fallback",
                 "fresh": False,

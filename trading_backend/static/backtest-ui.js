@@ -57,7 +57,9 @@ async function refreshBacktest() {
     document.querySelector("#bt-drawdown").textContent = `-${data.max_drawdown_pct}%`;
     document.querySelector("#bt-win-rate").textContent = `${data.win_rate_pct}%`;
     document.querySelector("#bt-trades").textContent = data.trades;
-    document.querySelector("#bt-pf").textContent = data.profit_factor ?? "∞";
+    document.querySelector("#bt-pf").textContent = data.trades === 0
+      ? "N/A"
+      : data.profit_factor === null ? "∞" : data.profit_factor;
     document.querySelector("#backtest-period").textContent = `${data.history_points} 根 K 线`;
     document.querySelector("#bt-method").textContent = data.methodology;
     drawLine(document.querySelector("#equity-chart"), data.equity_curve.map(item => item.equity), "#64f5bd", "rgba(100,245,189,.08)");
