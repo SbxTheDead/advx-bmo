@@ -1,5 +1,17 @@
 # advx-bmo — BMO (AdventureX 2026)
 
+## PandaAI minimum closed loop
+
+The repository includes a self-contained, **paper-only** PandaAI backend. It runs:
+
+`synthetic candles -> indicators -> signal -> risk sizing -> paper fill -> portfolio -> BMO API`
+
+Start it with `.\run_panda_demo.ps1`, then verify `/health`, `/signal`, `/candles`, and `/portfolio` on `http://127.0.0.1:8100`. The firmware uses the same API contract. See `trading_backend/README.md` for commands and all endpoints.
+
+Run checks with `python -m unittest discover -s tests -v`.
+
+> Safety: this backend can only make simulated paper fills. It contains no broker credentials and no real-order adapter.
+
 A pocket **BMO** (Adventure Time). Two boards act as one device:
 - **Tuya T5AI-Board** = BMO's face, voice, and touch screen (this repo's `app/`).
 - **Orange Pi 3B** = BMO's always-on brain (runs the `armada` daemon + a trading API).

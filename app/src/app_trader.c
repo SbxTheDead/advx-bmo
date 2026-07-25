@@ -47,8 +47,12 @@
 ***********************************************************/
 /* The Orange Pi 3B's LAN address and the PandaAI Flask port. Plain HTTP on
  * purpose: no TLS, no cert, no cloud round-trip. */
+#ifndef TRADER_PI_HOST
 #define TRADER_PI_HOST      "10.68.11.43"
+#endif
+#ifndef TRADER_PI_PORT
 #define TRADER_PI_PORT      8100
+#endif
 #define TRADER_HTTP_TIMEOUT 2500 /* keep the offline path snappy on stage */
 #define TRADER_MAX_BODY     6144 /* biggest JSON body we will copy out    */
 #define TRADER_POLL_MS      200  /* UI poll timer                         */
