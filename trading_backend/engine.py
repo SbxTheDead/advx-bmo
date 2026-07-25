@@ -9,6 +9,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .agents import run_agent_team
+
 
 SYMBOLS = {
     "XAUUSD": 2380.0,
@@ -237,6 +239,8 @@ class TradingEngine:
         self.market = SyntheticMarket(seed)
         self.broker = PaperBroker((data_dir or Path("data")) / "paper_ledger.jsonl")
         self.signals: dict[str, dict] = {}
+        self.agent_decisions: dict[str, dict] = {}
+        self.agent_history: list[dict] = []
         self._running = False
         self._thread: threading.Thread | None = None
         self.tick_all(execute=True)
@@ -249,7 +253,13 @@ class TradingEngine:
             self.signals[symbol] = signal
             prices = {key: rows[-1].c for key, rows in self.market._candles.items() if rows}
             self.broker.mark(prices)
-            if execute:
+            portfolio = self.broker.snapshot(prices)
+            decision = run_agent_team(signal, portfolio)
+            decision["symbol"] = symbol
+            self.agent_decisions[symbol] = decision
+            self.agent_history.append(decision)
+            del self.agent_history[:-100]
+            if execute and decision["approved"]:
                 self.broker.execute(signal)
             return signal
 
@@ -280,6 +290,16 @@ class TradingEngine:
             symbol = normalize_symbol(symbol)
             return dict(self.signals.get(symbol) or self.tick(symbol))
 
+    def agent_decision(self, symbol: str) -> dict:
+        with self.lock:
+            symbol = normalize_symbol(symbol)
+            if symbol not in self.agent_decisions:
+                self.tick(symbol, execute=False)
+            return dict(self.agent_decisions[symbol])
+
+    def recent_agent_decisions(self, limit: int = 20) -> list[dict]:
+        with self.lock:
+            return list(self.agent_history[-max(1, min(limit, 100)):])
     def candles(self, symbol: str, n: int) -> list[dict]:
         with self.lock:
             return [asdict(row) for row in self.market.candles(symbol, n)]

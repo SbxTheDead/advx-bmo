@@ -48,6 +48,11 @@ class TradingAPI(BaseHTTPRequestHandler):
             self._json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
             return
         parsed = urlparse(self.path)
+        if parsed.path in {"/signal", "/analysis", "/candles", "/portfolio", "/orders"} and "text/html" in self.headers.get("Accept", ""):
+            self.send_response(HTTPStatus.SEE_OTHER)
+            self.send_header("Location", "/")
+            self.end_headers()
+            return
         query = parse_qs(parsed.query)
         try:
             if parsed.path == "/":
@@ -65,6 +70,12 @@ class TradingAPI(BaseHTTPRequestHandler):
                 symbol = query.get("symbol", ["XAUUSD"])[0]
                 n = int(query.get("n", ["48"])[0])
                 self._json({"symbol": symbol.upper(), "tf": query.get("tf", ["15min"])[0], "c": self.engine.candles(symbol, n)})
+            elif parsed.path == "/agent/decision":
+                symbol = query.get("symbol", ["XAUUSD"])[0]
+                self._json(self.engine.agent_decision(symbol))
+            elif parsed.path == "/agent/history":
+                limit = int(query.get("limit", ["20"])[0])
+                self._json({"decisions": self.engine.recent_agent_decisions(limit)})
             elif parsed.path == "/portfolio":
                 self._json(self.engine.broker.snapshot(self.engine.prices()))
             elif parsed.path == "/orders":
